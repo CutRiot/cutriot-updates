@@ -1,19 +1,50 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>CutRiot Windows downloads</title>
+<title>Download CutRiot for Windows</title>
+<style>
+  :root { color-scheme: dark; font: 1rem/1.55 system-ui, sans-serif; color: #f4f3f4; background: #131416; }
+  body { margin: 0; padding: clamp(1rem, 5vw, 4rem); }
+  main { box-sizing: border-box; max-width: 46rem; margin: 0 auto; padding: clamp(1.25rem, 5vw, 3rem); border: 1px solid #4c4245; border-top: 3px solid #d74750; border-radius: 1rem; background: #1c1d20; }
+  h1 { margin: 0; font-size: clamp(1.9rem, 5vw, 2.75rem); line-height: 1.12; }
+  h2 { font-size: 1.1rem; margin: 1.8rem 0 .45rem; }
+  p { margin: .6rem 0; }
+  ul { margin: .35rem 0; padding-left: 1.3rem; }
+  li + li { margin-top: .35rem; }
+  a { color: #b9f553; text-underline-offset: .18em; }
+  a:focus-visible { outline: 2px solid #b9f553; outline-offset: .25rem; }
+  .requirements { color: #d4d0d3; }
+  .downloads { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.3rem 0; }
+  .downloads a { padding: .72rem 1.05rem; border-radius: .5rem; border: 1px solid #737477; color: #fff; font-weight: 650; text-decoration: none; }
+  .downloads .primary { background: #a9ef31; border-color: #a9ef31; color: #151a10; }
+  .links { display: flex; flex-wrap: wrap; gap: .45rem 1.15rem; margin: 1.25rem 0; }
+</style>
+</head>
+<body>
 <main>
-  <h1>CutRiot Windows downloads</h1>
-  <p><a href="v2/CutRiot-Setup-1.10.2.exe">Download CutRiot 1.10.2 for 64-bit Windows</a></p>
-  <h2>What’s new in 1.10.2</h2>
+  <h1>Download CutRiot for Windows</h1>
+  <p class="requirements">Version 1.10.3 · Windows 10 or 11 (64-bit) · Microsoft Edge WebView2 Runtime</p>
+  <div class="downloads">
+    <a class="primary" href="v2/CutRiot-Setup-1.10.3.exe" download>Download installer (.exe)</a>
+    <a href="v2/CutRiot-Setup-1.10.3.zip" download>Download installer (.zip)</a>
+  </div>
+  <p>For the ZIP, choose <strong>Extract All</strong> in File Explorer, then open the installer in the extracted folder.</p>
+  <p>Windows may show a publisher warning because the installer is unsigned.</p>
+  <div class="links">
+    <a href="https://github.com/CutRiot/cutriot-updates/releases">GitHub Releases</a>
+    <a href="v2/CutRiot-Setup-1.10.3-SHA256.txt">SHA-256 checksums</a>
+    <a href="v2/latest.json">Signed update feed</a>
+  </div>
+  <h2>What’s new in 1.10.3</h2>
   <ul>
-    <li>CutRiot has a redesigned graphite interface with red accents, lime controls, and a branded welcome screen.</li>
-    <li>New projects open to the Titles library with a centered preview, a Title inspector, and a separate timeline status bar.</li>
-    <li>Preview and export still default to 1080p.</li>
+    <li>Windows setup now shows the install location, checks for WebView2, and lets you open CutRiot when setup finishes.</li>
+    <li>Download the same installer as an EXE or ZIP from GitHub Releases or the CutRiot download page.</li>
   </ul>
-  <p>Open CutRiot and follow its startup prompt to update an installed copy. Older GitHub editions can check from the Updates menu.</p>
-  <p><a href="v2/latest.json">Signed release information</a></p>
+  <h2>Already installed?</h2>
+  <p>Reopen CutRiot to get the update prompt with release notes.</p>
 </main>
+</body>
 </html>
