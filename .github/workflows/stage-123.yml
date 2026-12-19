@@ -10,12 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verify published installer and store the exact bytes for Pages
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v4
+      - name: Verify and stage release files
         run: |
           set -eu
-          curl --fail --location --proto '=https' -o installer.exe https://github.com/CutRiot/cutriot-updates/releases/download/v1.23.0/CutRiot-Setup-1.23.0.exe
-          echo '4694b793edab68933c6bb4abe4f58fedbb4b2c97521d65b8a27b0e9200ca4639  installer.exe' | sha256sum -c -
-          python3 -c 'import base64,json;print(json.dumps(dict(encoding="base64",content=base64.b64encode(open("installer.exe","rb").read()).decode())))' > blob.json
-          test "$(gh api -X POST repos/CutRiot/cutriot-updates/git/blobs --input blob.json --jq .sha)" = 354a401199f09404a298e8c0a9bff415d4da6fb0
+          cd v2
+          for suffix in .exe .zip -SHA256.txt; do
+            f="CutRiot-Setup-1.23.0$suffix"
+            curl -fsSL --retry 3 --proto '=https' -o "$f" "https://github.com/CutRiot/cutriot-updates/releases/download/v1.23.0/$f"
+          done
+          echo '04308912c8e078af80320bc9a6649386e66bc1f1b34102b074683332ed1253f0  CutRiot-Setup-1.23.0-SHA256.txt' | sha256sum -c -
+          sha256sum -c CutRiot-Setup-1.23.0-SHA256.txt
+          git add -- CutRiot-Setup-1.23.0.exe CutRiot-Setup-1.23.0.zip CutRiot-Setup-1.23.0-SHA256.txt
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Host verified CutRiot 1.23.0 installer, ZIP and checksums'
+          git push origin HEAD:main
