@@ -1,0 +1,21 @@
+name: Stage CutRiot 1.23.0 installer
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage-123.yml']
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify published installer and store the exact bytes for Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          curl --fail --location --proto '=https' -o installer.exe https://github.com/CutRiot/cutriot-updates/releases/download/v1.23.0/CutRiot-Setup-1.23.0.exe
+          echo '4694b793edab68933c6bb4abe4f58fedbb4b2c97521d65b8a27b0e9200ca4639  installer.exe' | sha256sum -c -
+          python3 -c 'import base64,json;print(json.dumps(dict(encoding="base64",content=base64.b64encode(open("installer.exe","rb").read()).decode())))' > blob.json
+          test "$(gh api -X POST repos/CutRiot/cutriot-updates/git/blobs --input blob.json --jq .sha)" = 354a401199f09404a298e8c0a9bff415d4da6fb0
