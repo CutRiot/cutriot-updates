@@ -1,0 +1,26 @@
+name: Stage CutRiot 1.24.0 installer
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage-1240.yml']
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and stage release files
+        run: |
+          set -eu
+          cd v2
+          for suffix in .exe .zip -SHA256.txt; do
+            f="CutRiot-Setup-1.24.0$suffix"
+            curl -fsSL --retry 3 --proto '=https' -o "$f" "https://github.com/CutRiot/cutriot-updates/releases/download/v1.24.0/$f"
+          done
+          echo 'eb5ea1206d0c7e477c55091319501da6b96a8df8ee77eaa4402ff39b6dfd8baa  CutRiot-Setup-1.24.0-SHA256.txt' | sha256sum -c -
+          sha256sum -c CutRiot-Setup-1.24.0-SHA256.txt
+          git add -- CutRiot-Setup-1.24.0.exe CutRiot-Setup-1.24.0.zip CutRiot-Setup-1.24.0-SHA256.txt
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Host verified CutRiot 1.24.0 installer, ZIP and checksums'
+          git push origin HEAD:main
