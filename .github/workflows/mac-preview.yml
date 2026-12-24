@@ -1,0 +1,82 @@
+name: Build and test CutRiot for Apple Silicon
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - name: Verify Apple Silicon build kit
+        run: |
+          curl -fLsS --retry 3 https://github.com/CutRiot/cutriot-updates/releases/download/v2.0.0-alpha.1/CutRiot-Apple-Silicon-build-kit.zip -o kit.zip
+          echo '147cfb84744a60e6951724780ed5e71a42718f78a35f305351b50cc6e0daf2dc  kit.zip' | shasum -a 256 -c -
+          unzip -q kit.zip
+          uname -m
+      - name: Build and check ad hoc signed disk image
+        run: |
+          sed -i '' '/^info=/a\
+          plutil -remove ElectronAsarIntegrity "$info"
+          ' 'Build CutRiot.command'
+          bash 'Build CutRiot.command'
+          mv 'CutRiot Preview.dmg' CutRiot-mac-arm64.dmg
+          shasum -a 256 CutRiot-mac-arm64.dmg > CutRiot-mac-arm64.sha256
+          mkdir mounted
+          hdiutil attach -readonly -nobrowse -mountpoint "$PWD/mounted" CutRiot-mac-arm64.dmg
+          ditto 'mounted/CutRiot Preview.app' 'CutRiot Preview.app'
+          hdiutil detach "$PWD/mounted"
+          codesign --verify --deep --strict 'CutRiot Preview.app'
+          'CutRiot Preview.app/Contents/Resources/Speech/whisper-cli' --help
+      - name: Test packaged editor
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          cat > smoke.cjs <<'JS'
+          const { _electron } = require('playwright-core');
+          const fs=require('fs'),assert=require('assert/strict');
+          fs.writeFileSync('grade-source.mp4',Buffer.from('AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAAIZnJlZQAAEnttZGF0AAAApmW4AAQAAAh4jFAAECmOAAIAMcAAQQpNycnJycnJycnEYoAAgTRwABAAjgACCHJycnJycnJycnJycnJycnJycnJycnJycnJycnJydbrrrrrrrrrp6666666666666666666666666666666666666666euuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuunrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwAAACoZQFC4AAQAAAh4jFAAECmOAAIAMcAAQQpNycnJycnJycnEYoAAgTRwABAAjgACCHJycnJycnJycnJycnJycnJycnJycnJycnJycnJydbrrrrrrrrrp6666666666666666666666666666666666666666euuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuunrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwAAAAy2UAoLgABAAACH//j8NxQACP4oAHEBB0IAAWAAEAxYgEyIBM4OCDGQcEGMtR1q1dra2tra2trPgOAAQCkAZLCBBkIAAXAAEA1E5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5ObF+taWlpaWlpaWlrpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuvAAAABlGUA8LgABAAACHk3JuTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk63XXXXXXXXXXXXXXXXXXXXXXXXXXXXX//H4LeKAAIAOIAAXBkJawcIOZBwg5nFsW2tra2tra2tra111111111111111111111111111111zPalpaWlpaWlpaWuuuuuuuuuuuuuuuuuuuuuuuuuuuuuunrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrp6666666666666666666666666666666666666666euuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuunrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrp6666666666666666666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','base64'));
+          (async()=>{
+          const app=await _electron.launch({executablePath:require('path').resolve('CutRiot Preview.app/Contents/MacOS/Electron'),args:[],timeout:30000});
+          try {
+          const p=await app.firstWindow();
+          const errors=[];
+          p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
+          p.setDefaultTimeout(12000);
+          await p.waitForLoadState('load');
+          console.log('Editor',p.url());
+          assert(await p.evaluate(()=>typeof window.cutriotHost?.postMessage==='function'));
+          if(process.argv.includes('--software'))await p.evaluate(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...opt){return type==='webgl2'?null:get.call(this,type,...opt)}});
+          await p.setInputFiles('#fileInput','grade-source.mp4');await p.waitForSelector('.timeline-clip');await p.click('#gradeTab');
+          const wait=()=>p.waitForTimeout(370);
+          const sample=async()=>p.evaluate(()=>{
+           const c=document.querySelector('#preview'),ctx=c.getContext('2d');
+           return [[.5,.5],[.1,.1],[.9,.9]].map(([x,y])=>[...ctx.getImageData(c.width*x,c.height*y,1,1).data]);
+          });
+          await wait();console.log('before',await sample());
+          await p.locator('#grade-temperature').evaluate(e=>{e.value=80;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'))});await wait();
+          const preview=await sample();console.log('after',preview);
+          assert(preview[0][0]>150&&preview[0][2]<103&&preview[1][0]>215&&preview[2][2]>130);
+          await p.click('#gradeCopy');await p.click('#duplicateBtn');await wait();
+          await p.click('#gradeReset');await wait();assert((await sample())[0][0]<145);
+          await p.click('#gradePaste');await wait();assert((await sample())[0][0]>150);
+          await p.click('#gradeReset');await wait();await p.click('#gradeAll');await wait();
+          const save=async()=>{const dl=p.waitForEvent('download');await p.click('#saveProjectBtn');return JSON.parse(fs.readFileSync(await(await dl).path())).project};
+          assert((await save()).clips.every(c=>!c.grade));await p.click('#undoBtn');await wait();assert.equal((await save()).clips[0].grade.Temperature,80);
+          await p.click('#exportBtn');await p.selectOption('#resolution','480');const video=p.waitForEvent('download',{timeout:45000});await p.click('#startExport');
+          fs.copyFileSync(await(await video).path(),'grade-result.webm');
+          assert.deepEqual(errors,[]);
+          assert(fs.statSync('grade-result.webm').size>1000);
+          console.log('Saved and exported',fs.statSync('grade-result.webm').size);
+          }finally{await app.close()}
+          })().catch(e=>{console.error(e);process.exit(1)})
+          JS
+          node smoke.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CutRiot-mac-arm64
+          path: CutRiot-mac-arm64.*
+          compression-level: 0
+          if-no-files-found: error
