@@ -54,10 +54,10 @@ async function historyFeed(){
   if(!r.ok)return;
   const articles=[];
   for(const item of await r.json()){
-   if(item.draft||!/^v[0-9a-z.-]+$/i.test(item.tag_name))continue;
+   if(item.draft||item.prerelease||!/^v[0-9a-z.-]+$/i.test(item.tag_name))continue;
    const card=document.createElement('article');
    function add(tag,value){const el=document.createElement(tag);el.textContent=value;card.append(el);return el}
-   add('b',(item.prerelease?'Preview':'Stable')+' · '+item.tag_name+' · '+new Date(item.published_at).toLocaleDateString('en-CA'));
+   add('b','Stable'+' · '+item.tag_name+' · '+new Date(item.published_at).toLocaleDateString('en-CA'));
    add('h2',(item.name||item.tag_name).split(' — ').pop());
    const body=(item.body||'').replaceAll('**','').split('\n')[0];
    add('p',body.length>350?body.slice(0,348)+'…':body);
