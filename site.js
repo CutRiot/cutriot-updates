@@ -12,7 +12,7 @@ document.querySelectorAll('[data-shot]').forEach(button=>button.onclick=()=>{
  document.querySelector('.caption').textContent=shots[key][1];
  document.querySelectorAll('[data-shot]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
 });
-document.querySelector('.screen').onclick=()=>{
+if(img)document.querySelector('.screen').onclick=()=>{
  const large=dialog.querySelector('img');large.src=img.src;large.alt=img.alt;dialog.showModal();
 };
 dialog.onclick=()=>dialog.close();
@@ -32,8 +32,8 @@ async function loadRelease(){
   const exe=asset('.exe'),zip=asset('.zip'),sha=asset('-SHA256.txt');
   if(!exe)return;
   document.querySelector('#releaseVersion').textContent='CutRiot '+version;
-  document.querySelector('.news b').textContent=tag;
-  document.querySelector('#releaseTitle').textContent=release.name?.split(' — ')[1]||'See what’s new';
+  if(document.querySelector('.news'))document.querySelector('.news b').textContent=tag;
+  if(document.querySelector('#releaseTitle'))document.querySelector('#releaseTitle').textContent=release.name?.split(' — ')[1]||'See what’s new';
   const installer=document.querySelector('#installer');
   installer.href=exe.browser_download_url;
   installer.textContent='↓ Download installer · '+Math.ceil(exe.size/1e6)+' MB';
@@ -41,4 +41,30 @@ async function loadRelease(){
   if(sha)Object.assign(document.querySelector('#checksums'),{href:sha.browser_download_url,textContent:'View SHA-256 checksums'});
  }catch{ /* The static GitHub link remains usable. */ }
 }
-loadRelease();
+if(document.querySelector('#installer'))loadRelease();
+if(img && Object.hasOwn(shots,location.hash.slice(1))){
+ document.querySelector('[data-shot="'+location.hash.slice(1)+'"]').click();
+ document.querySelector('#editor').scrollIntoView();
+ document.querySelector('.screen').click();
+}
+async function historyFeed(){
+ const root=document.querySelector('#history');
+ try{
+  const r=await fetch('https://api.github.com/repos/CutRiot/cutriot-updates/releases?per_page=10',{credentials:'omit'});
+  if(!r.ok)return;
+  const articles=[];
+  for(const item of await r.json()){
+   if(item.draft||!/^v[0-9a-z.-]+$/i.test(item.tag_name))continue;
+   const card=document.createElement('article');
+   function add(tag,value){const el=document.createElement(tag);el.textContent=value;card.append(el);return el}
+   add('b',(item.prerelease?'Preview':'Stable')+' · '+item.tag_name+' · '+new Date(item.published_at).toLocaleDateString('en-CA'));
+   add('h2',(item.name||item.tag_name).split(' — ').pop());
+   const body=(item.body||'').replaceAll('**','').split('\n')[0];
+   add('p',body.length>350?body.slice(0,348)+'…':body);
+   add('a','Full notes →').href='https://github.com/CutRiot/cutriot-updates/releases/tag/'+item.tag_name;
+   articles.push(card)
+  }
+  if(articles.length)root.replaceChildren(...articles)
+ }catch{}
+}
+if(document.querySelector('#history'))historyFeed();
