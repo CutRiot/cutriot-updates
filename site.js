@@ -37,11 +37,14 @@ async function loadRelease(){
   const installer=document.querySelector('#installer');
   installer.href=exe.browser_download_url;
   installer.textContent='↓ Download installer · '+Math.ceil(exe.size/1e6)+' MB';
+  document.querySelector('#archive').hidden=!zip;
+  if(!zip)document.querySelector('#archive').removeAttribute('href');
+  if(!sha)Object.assign(document.querySelector('#checksums'),{href:'https://github.com/'+repo+'/releases/latest',textContent:'Release files and checksums'});
   if(zip)Object.assign(document.querySelector('#archive'),{href:zip.browser_download_url,hidden:false});
   if(sha)Object.assign(document.querySelector('#checksums'),{href:sha.browser_download_url,textContent:'View SHA-256 checksums'});
  }catch{ /* The static GitHub link remains usable. */ }
 }
-if(document.querySelector('#installer'))loadRelease();
+
 if(img && Object.hasOwn(shots,location.hash.slice(1))){
  document.querySelector('[data-shot="'+location.hash.slice(1)+'"]').click();
  document.querySelector('#editor').scrollIntoView();
@@ -50,7 +53,7 @@ if(img && Object.hasOwn(shots,location.hash.slice(1))){
 async function historyFeed(){
  const root=document.querySelector('#history');
  try{
-  const r=await fetch('https://api.github.com/repos/CutRiot/cutriot-updates/releases?per_page=10',{credentials:'omit'});
+  const r=await fetch('https://api.github.com/repos/CutRiot/cutriot-updates/releases?per_page=100',{credentials:'omit',cache:'no-store'});
   if(!r.ok)return;
   const articles=[];
   for(const item of await r.json()){
@@ -59,12 +62,31 @@ async function historyFeed(){
    function add(tag,value){const el=document.createElement(tag);el.textContent=value;card.append(el);return el}
    add('b','Stable'+' · '+item.tag_name+' · '+new Date(item.published_at).toLocaleDateString('en-CA'));
    add('h2',(item.name||item.tag_name).split(' — ').pop());
-   const body=(item.body||'').replaceAll('**','').split('\n')[0];
-   add('p',body.length>350?body.slice(0,348)+'…':body);
+   const body=(item.body||'').replaceAll('**','').trim();
+   if(body){
+    const notes=add('p',body);
+    notes.style.whiteSpace='pre-line';
+    notes.style.overflowWrap='anywhere';
+   }
    add('a','Full notes →').href='https://github.com/CutRiot/cutriot-updates/releases/tag/'+item.tag_name;
    articles.push(card)
   }
   if(articles.length)root.replaceChildren(...articles)
  }catch{}
 }
-if(document.querySelector('#history'))historyFeed();
+// Use one GitHub endpoint per visible page. Recheck after returning to a stale tab.
+const checkRelease=document.querySelector('#installer')?loadRelease:
+ document.querySelector('#history')?historyFeed:null;
+if(checkRelease){
+ let checked=0,loading=false;
+ async function refresh(){
+  if(document.hidden||loading||Date.now()-checked<300000)return;
+  loading=true;
+  checked=Date.now();
+  try{await checkRelease()}finally{loading=false}
+ }
+ refresh();
+ setInterval(refresh,300000);
+ document.addEventListener('visibilitychange',refresh);
+ window.addEventListener('pageshow',refresh);
+}
