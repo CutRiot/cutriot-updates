@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 12
     steps:
       - name: Verify Apple Silicon build kit
@@ -17,6 +17,7 @@ jobs:
           echo '147cfb84744a60e6951724780ed5e71a42718f78a35f305351b50cc6e0daf2dc  kit.zip' | shasum -a 256 -c -
           unzip -q kit.zip
           uname -m
+          sw_vers
       - name: Build and check ad hoc signed disk image
         run: |
           sed -i '' '/^info=/a\
@@ -73,7 +74,7 @@ jobs:
           }finally{await app.close()}
           })().catch(e=>{console.error(e);process.exit(1)})
           JS
-          node smoke.cjs
+          DEBUG=pw:browser node smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: CutRiot-mac-arm64
