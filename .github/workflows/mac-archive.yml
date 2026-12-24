@@ -1,0 +1,57 @@
+name: Package Apple Silicon test archive
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac-archive.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Verify Apple Silicon build kit
+        run: |
+          curl -fLsS --retry 3 https://github.com/CutRiot/cutriot-updates/releases/download/v2.0.0-alpha.1/CutRiot-Apple-Silicon-build-kit.zip -o kit.zip
+          echo '147cfb84744a60e6951724780ed5e71a42718f78a35f305351b50cc6e0daf2dc  kit.zip' | shasum -a 256 -c -
+          unzip -q kit.zip
+          uname -m
+
+      - name: Build a signed test archive
+        run: |
+          curl -fsSL --retry 3 https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz -o signer.tar.gz
+          echo 'dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  signer.tar.gz' | sha256sum -c -
+          tar -xzf signer.tar.gz
+          signer="$(find . -name rcodesign -type f | head -1)"
+          unzip -q runtime.zip
+          app='CutRiot Preview.app'
+          mv Electron.app "$app"
+          res="$app/Contents/Resources"
+          rm "$res/default_app.asar"
+          cp -R Resources/. "$res/"
+          chmod +x "$res/Speech/whisper-cli"
+          python3 - <<'PY'
+          import plistlib,pathlib,struct
+          root=pathlib.Path('CutRiot Preview.app/Contents')
+          f=root/'Info.plist'
+          p=plistlib.loads(f.read_bytes())
+          p.pop('ElectronAsarIntegrity',None)
+          p.update(CFBundleName='CutRiot Preview',CFBundleDisplayName='CutRiot Preview',CFBundleIdentifier='studio.cutriot.preview',CFBundleShortVersionString='2.0.0',NSAudioCaptureUsageDescription='Include audio in your screen recordings.')
+          f.write_bytes(plistlib.dumps(p))
+          PY
+          python3 -m pip install --target=icons pillow==11.3.0
+          PYTHONPATH=icons python3 -c "from PIL import Image;Image.open('Resources/app/icon.png').resize((1024,1024)).save('CutRiot Preview.app/Contents/Resources/electron.icns')"
+          "$signer" sign "$res/Speech/whisper-cli"
+          "$signer" sign "$app"
+          "$signer" verify "$app/Contents/MacOS/Electron"
+          file "$app/Contents/MacOS/Electron" | grep arm64
+          test -x "$app/Contents/Frameworks/Electron Framework.framework/Electron Framework"
+          zip -qry CutRiot-Apple-Silicon.zip "$app"
+          unzip -tq CutRiot-Apple-Silicon.zip
+          shasum -a 256 CutRiot-Apple-Silicon.zip > CutRiot-Apple-Silicon.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CutRiot-Apple-Silicon
+          path: CutRiot-Apple-Silicon.*
+          compression-level: 0
