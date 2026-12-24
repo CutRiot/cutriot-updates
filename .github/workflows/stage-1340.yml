@@ -1,0 +1,51 @@
+name: Publish CutRiot 1.34.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage-1340.yml']
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/1340-*.txt
+            /v2/CutRiot-Setup-1.33.0.exe
+      - name: Verify and publish installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd v2
+          cat ../.github/1340-*.txt > delta.txt
+          echo 'Q3V0UmlvdCAxLjM0LjAgZm9yIFdpbmRvd3MKCjEuIEluIEZpbGUgRXhwbG9yZXIsIHVzZSBFeHRyYWN0IEFsbCBvbiB0aGUgZG93bmxvYWRlZCBaSVAuCjIuIEluIHRoZSBleHRyYWN0ZWQgZm9sZGVyLCBvcGVuIEN1dFJpb3QtU2V0dXAtMS4zNC4wLmV4ZS4KMy4gQ2hvb3NlIEluc3RhbGwgQ3V0UmlvdCBvciBVcGRhdGUgb3IgcmVwYWlyLCB0aGVuIE9wZW4gQ3V0UmlvdC4KClJlcXVpcmVzIDY0LWJpdCBXaW5kb3dzIDEwIG9yIDExIGFuZCBNaWNyb3NvZnQgRWRnZSBXZWJWaWV3MiBSdW50aW1lLgpDdXRSaW90IGluc3RhbGxzIGZvciB5b3VyIFdpbmRvd3MgYWNjb3VudCBhbmQgcmVxdWlyZXMgbm8gYWRtaW5pc3RyYXRvciBhY2Nlc3MuCllvdSBjYW4gY2hlY2sgdGhlIGV4dHJhY3RlZCBpbnN0YWxsZXIgd2l0aCBHZXQtRmlsZUhhc2ggLUFsZ29yaXRobSBTSEEyNTYuCkluc3RhbGxlciBTSEEtMjU2OiAxOTNCMTMxMEFFNzE5QjA2ODM3OERBODEwQTQ2NDM4QTcyQUQxNzExREY1RkREMUFGN0ZGRkQzNTRGMTJENjdGCgpXaW5kb3dzIG1heSBzaG93IGEgcHVibGlzaGVyIHdhcm5pbmcgYmVjYXVzZSB0aGUgaW5zdGFsbGVyIGlzIHVuc2lnbmVkLgpPZmZpY2lhbCBkb3dubG9hZHM6IGh0dHBzOi8vY3V0cmlvdC5naXRodWIuaW8vY3V0cmlvdC11cGRhdGVzLw0K' | base64 -d > instructions.txt
+          python3 - <<'PY'
+          import base64, hashlib, json, pathlib, zipfile, zlib
+          p=pathlib.Path
+          old=p('CutRiot-Setup-1.33.0.exe').read_bytes()
+          parts=json.loads(zlib.decompress(base64.b64decode(p('delta.txt').read_text())))
+          data=b''.join(old[x[0]:x[1]] if isinstance(x,list) else base64.b64decode(x) for x in parts)
+          assert hashlib.sha256(data).hexdigest().upper()=='193B1310AE719B068378DA810A46438A72AD1711DF5FDD1AF7FFFD354F12D67F'
+          name='CutRiot-Setup-1.34.0'
+          p(name+'.exe').write_bytes(data)
+          def winentry(filename):
+              entry=zipfile.ZipInfo(filename)
+              entry.create_system=0
+              return entry
+          with zipfile.ZipFile(name+'.zip','w') as z:
+              z.writestr(winentry(name+'.exe'),data)
+              z.writestr(winentry('Install CutRiot.txt'),p('instructions.txt').read_bytes())
+          p(name+'-SHA256.txt').write_bytes(''.join(hashlib.sha256(p(name+s).read_bytes()).hexdigest().upper()+'  '+name+s+'\n' for s in ['.exe','.zip']).encode())
+          PY
+          echo 'ad241db8c78ff5f659352eca90761ffe977b2327c937a3dfc85f7bea97c7c31b  CutRiot-Setup-1.34.0-SHA256.txt' | sha256sum -c -
+          sha256sum -c CutRiot-Setup-1.34.0-SHA256.txt
+          git add --sparse -- CutRiot-Setup-1.34.0*
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Host verified CutRiot 1.34.0 downloads'
+          git push origin HEAD:main
+          gh release create v1.34.0 CutRiot-Setup-1.34.0* --target "$(git rev-parse HEAD)" --title 'CutRiot 1.34.0 - Voice tracks and audio tools' --notes 'Add a separate Voice track for each speaker recording. Rename, mute, move and trim voices independently of game sound and music. Try 30 presets and 28 audio controls, including EQ, compression, fades, stereo width and echo. Optionally record your microphone separately during screen capture. Already mixed voices cannot be split automatically. Projects with Voice tracks require CutRiot 1.34.0 or later.' --latest
