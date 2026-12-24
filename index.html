@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Download CutRiot for Windows</title>
+<title>Download CutRiot for Windows and Linux</title>
 <style>
   :root { color-scheme: dark; font: 1rem/1.55 system-ui, sans-serif; color: #f4f3f4; background: #131416; }
   body { margin: 0; padding: clamp(1rem, 5vw, 4rem); }
@@ -21,11 +21,18 @@
   .downloads a { padding: .72rem 1.05rem; border-radius: .5rem; border: 1px solid #737477; color: #fff; font-weight: 650; text-decoration: none; }
   .downloads .primary { background: #a9ef31; border-color: #a9ef31; color: #151a10; }
   .links { display: flex; flex-wrap: wrap; gap: .45rem 1.15rem; margin: 1.25rem 0; }
+  #linux { border-top: 1px solid #4c4245; margin-top: 2rem; }
+  h2[id] { font-size: 1.45rem; scroll-margin-top: 1rem; }
+  .badge { display:inline-block; vertical-align:middle; margin-left:.4rem; font-size:.8rem; color:#b9f553; background:#29341c; padding:.1rem .6rem; border-radius:1rem; }
+  .downloads a:hover { box-shadow:0 0 0 2px #fff; }
+  code { background:#131416; padding:.15em .35em; border-radius:.3em; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Download CutRiot for Windows</h1>
+  <h1>Download CutRiot</h1>
+  <nav class="links" aria-label="Choose your platform"><a href="#windows">Windows · Stable</a><a href="#linux">Linux · Preview</a></nav>
+  <h2 id="windows">Windows</h2>
   <p class="requirements">Version 1.33.0 · Windows 10 or 11 (64-bit) · Microsoft Edge WebView2 Runtime</p>
   <div class="downloads">
     <a class="primary" href="v2/CutRiot-Setup-1.33.0.exe" download>Download installer (.exe)</a>
@@ -40,8 +47,16 @@
   </div>
   <h2>What’s new in 1.33.0</h2>
   <ul><li>Select a video or photo and open Color to adjust white balance, exposure, tone and RGB levels without running Mix.</li><li>Use split toning and the eight-color mixer to adjust hue, saturation and lightness for individual colors.</li><li>Check the RGB histogram, hold Original to compare, or copy corrections and filters to other clips.</li></ul>
-  <h2>Already installed?</h2>
+  <h2>Already installed on Windows?</h2>
   <p>If the update prompt hasn’t appeared, close CutRiot and run the Windows installer above.</p>
+<section id="linux" aria-labelledby="linux-title">
+  <h2 id="linux-title">Linux x64 <span class="badge">Preview</span></h2>
+  <p class="requirements">Version 2.0.0 Alpha 1 · Intel or AMD 64-bit · 195 MiB</p>
+  <div class="downloads"><a class="primary" href="https://github.com/CutRiot/cutriot-updates/releases/download/v2.0.0-alpha.1/CutRiot-linux-x64.tar.gz">Download for Linux (.tar.gz)</a></div>
+  <p>Extract the archive, open the <strong>CutRiot</strong> folder and run <code>./CutRiot</code> from a terminal in that folder.</p>
+  <p>Native Linux testing is still pending. Use copies of your projects. This preview requires manual updates.</p>
+  <div class="links"><a href="https://github.com/CutRiot/cutriot-updates/releases/download/v2.0.0-alpha.1/SHA256SUMS.txt">Linux SHA-256 checksum</a><a href="https://github.com/CutRiot/cutriot-updates/releases/tag/v2.0.0-alpha.1">Preview release notes</a></div>
+</section>
 </main>
 </body>
 </html>
