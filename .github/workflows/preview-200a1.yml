@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: Rebuild preview packages from verified 1.33.0 assets and desktop patch
         run: |
-          mkdir -p work/cross-platform
+          mkdir -p outputs work/cross-platform
           cd work/cross-platform
           python3 - <<'PY'
           import json,io,zipfile,zlib,base64,tarfile,hashlib,subprocess
