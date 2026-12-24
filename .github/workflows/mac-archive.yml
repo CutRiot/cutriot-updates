@@ -34,6 +34,12 @@ jobs:
           python3 - <<'PY'
           import plistlib,pathlib,struct
           root=pathlib.Path('CutRiot Preview.app/Contents')
+          for h in root.glob('Frameworks/*.app'):
+           info=h/'Contents/Info.plist'
+           data=plistlib.loads(info.read_bytes())
+           data['CFBundleExecutable']=h.stem
+           assert (h/'Contents/MacOS'/h.stem).exists()
+           info.write_bytes(plistlib.dumps(data))
           f=root/'Info.plist'
           p=plistlib.loads(f.read_bytes())
           p.pop('ElectronAsarIntegrity',None)
@@ -44,7 +50,31 @@ jobs:
           PYTHONPATH=icons python3 -c "from PIL import Image;Image.open('Resources/app/icon.png').resize((1024,1024)).save('CutRiot Preview.app/Contents/Resources/electron.icns')"
           "$signer" sign "$res/Speech/whisper-cli"
           "$signer" sign "$app"
-          "$signer" verify "$app/Contents/MacOS/Electron"
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct,hashlib
+          root=Path('CutRiot Preview.app/Contents')
+          for f in [root/'MacOS/Electron',*root.glob('Frameworks/*.app/Contents/MacOS/*')]:
+           b=f.read_bytes()
+           assert b[:4]==bytes.fromhex('cffaedfe')
+           off=32
+           for _ in range(struct.unpack_from('<I',b,16)[0]):
+            cmd,size=struct.unpack_from('<II',b,off)
+            if cmd==29:break
+            off+=size
+           assert cmd==29
+           sig=struct.unpack_from('<I',b,off+8)[0]
+           slot,pos=struct.unpack_from('>II',b,sig+12)
+           cd=sig+pos
+           assert slot==0 and b[cd:cd+4]==bytes.fromhex('fade0c02')
+           hashes,_,_,count,limit=struct.unpack_from('>5I',b,cd+16)
+           page=1<<b[cd+39]
+           assert limit==sig and count==(limit+page-1)//page and b[cd+36:cd+38]==bytes([32,2])
+           for i in range(count):
+            start=cd+hashes+32*i
+            assert hashlib.sha256(b[i*page:min(limit,(i+1)*page)]).digest()==b[start:start+32]
+           print('Verified code pages',f)
+          PY
           file "$app/Contents/MacOS/Electron" | grep arm64
           test -x "$app/Contents/Frameworks/Electron Framework.framework/Electron Framework"
           zip -qry CutRiot-Apple-Silicon.zip "$app"
