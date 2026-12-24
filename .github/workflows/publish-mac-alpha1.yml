@@ -1,0 +1,43 @@
+name: Attach verified Apple Silicon preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-mac-alpha1.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: CutRiot/cutriot-updates
+    steps:
+      - name: Check and attach the tested archive to the prerelease
+        run: |
+          set -euo pipefail
+          tag=v2.0.0-alpha.1
+          test "$(gh release view "$tag" --json isPrerelease -q .isPrerelease)" = true
+          gh api repos/CutRiot/cutriot-updates/actions/artifacts/17725040652/zip > artifact.zip
+          echo '909ac4d37646a9edc18f03d12933a05d875bb4e9f7334830daa67b469c8abc30  artifact.zip' | sha256sum -c -
+          unzip -q artifact.zip CutRiot-Apple-Silicon.zip CutRiot-Apple-Silicon.sha256
+          echo 'db5b792277da2e868ee2f47a3826eb5bbbe3f889728aecbb9dd21c0eddb35300  CutRiot-Apple-Silicon.zip' | sha256sum -c -
+          sha256sum -c CutRiot-Apple-Silicon.sha256
+          unzip -tq CutRiot-Apple-Silicon.zip
+          gh release upload "$tag" CutRiot-Apple-Silicon.zip CutRiot-Apple-Silicon.sha256
+          gh release view "$tag" --json body -q .body > prior.md
+          cat > notes.md <<'END'
+          **Mac app preview** — Download **CutRiot-Apple-Silicon.zip** for Apple Silicon Macs running macOS 13 or later. Extract the ZIP and drag CutRiot Preview.app to Applications. The separate build kit is for developers.
+
+          This experimental app is ad hoc signed and has no Apple Developer ID signature or notarization. macOS may block it. Native launch, editing, recording and export have not been verified. Use copies of projects and keep macOS security protections enabled.
+
+          **Linux and developer build kit**
+
+          END
+          cat prior.md >> notes.md
+          gh release edit "$tag" --notes-file notes.md --prerelease --latest=false
+          mkdir check
+          gh release download "$tag" --pattern CutRiot-Apple-Silicon.zip --dir check
+          cmp CutRiot-Apple-Silicon.zip check/CutRiot-Apple-Silicon.zip
+          gh api repos/CutRiot/cutriot-updates/releases/latest --jq .tag_name
