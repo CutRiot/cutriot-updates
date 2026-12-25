@@ -14,7 +14,9 @@ cat smoke.cjs >> squashfs-root/bin/resources/app/main.cjs
 timeout 60 xvfb-run -a squashfs-root/AppRun
 pactl load-module module-null-sink sink_name=voice
 pactl set-default-sink riot
-pactl set-default-source voice.monitor
+pactl load-module module-remap-source master=voice.monitor source_name=virtual_microphone
+pactl set-default-source virtual_microphone
+pactl list short sources
 for hz in 440 880;do ffmpeg -loglevel error -f lavfi -i sine=frequency=$hz:duration=55 -ar 48000 -ac 2 "$hz.wav";done
 paplay --device=riot 440.wav &
 paplay --device=voice 880.wav &
@@ -34,3 +36,4 @@ for hz in [440,880]:
  print(hz,peak)
  assert peak>15, 'Missing audio in export'
 PY
+

@@ -15,7 +15,7 @@ dialog.showMessageBox=async(...args)=>{
  return {response:opts.cancelId??1};
 };
 app.on('browser-window-created',(_,w)=>{
- w.webContents.on('console-message',(_,d)=>{if(d.level==='error')console.log('renderer:',d.message)});
+ w.webContents.on('console-message',(_,d)=>{console.log('renderer:',typeof d==='object'?d.message:'event '+d)});
  w.webContents.once('did-finish-load',async()=>{
   session.defaultSession.on('will-download',(_,item)=>{
    console.log('Saving test',item.getFilename());
@@ -36,7 +36,7 @@ app.on('browser-window-created',(_,w)=>{
     q('#recordScreenBtn').click();
     await wait('#recordChoose');
     for(const s of ['#recordAudio','#recordMic'])if(!q(s).checked)q(s).click();
-    const md=navigator.mediaDevices;for(const key of ['getDisplayMedia','getUserMedia']){const orig=md[key].bind(md);md[key]=async opts=>{try{return await orig(opts)}catch(e){console.error(key+' '+e.message);throw e}}}
+    const md=navigator.mediaDevices;for(const key of ['getDisplayMedia','getUserMedia']){const orig=md[key].bind(md);md[key]=async opts=>{try{return await orig(opts)}catch(e){console.error(key+' '+e.name+' '+e.message);throw e}}}
     q('#recordChoose').click();
     await wait('#recordStop:enabled');
     await sleep(2700);q('#recordStop').click();
@@ -51,3 +51,4 @@ app.on('browser-window-created',(_,w)=>{
   }catch(e){console.error(e);app.exit(1)}
  });
 });
+
