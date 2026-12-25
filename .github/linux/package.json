@@ -1,0 +1,1 @@
+{"name":"cutriot-linux","productName":"CutRiot","version":"1.34.0-beta.1","description":"CutRiot cross-platform video editor preview","author":"CutRiot","license":"UNLICENSED","private":true,"main":"main.cjs","scripts":{"prepare-editor":"node prepare.cjs","dist":"electron-builder --publish never"},"devDependencies":{"electron":"45.8.2","electron-builder":"26.18.0"}}
