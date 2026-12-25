@@ -1,0 +1,93 @@
+name: CutRiot bug report
+description: Tell us what went wrong so we can reproduce it.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Give your report a short title describing what went wrong. **Reports are public.** Remove names, private paths, passwords and project data. For security issues, leave out exploit details.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen?
+      options:
+        - Installation or updates
+        - Opening CutRiot or saving a project
+        - Importing video, audio or pictures
+        - Timeline and trimming
+        - Audio or voice
+        - Screen recording
+        - Titles or lyrics
+        - Effects, transitions or hover previews
+        - Mix or color correction
+        - Playback or export
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: CutRiot version
+      description: Check Help → About CutRiot. If the app won't open, give the installer version or enter unknown.
+      placeholder: "1.34.1"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and version
+      placeholder: Windows 11
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: How does it affect your work?
+      options:
+        - Lost work or damaged project
+        - Crash or freeze
+        - Cannot finish a task
+        - Can continue with a workaround
+        - Visual issue
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Only once
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start with a new or existing project. Include file formats and the buttons you used.
+      placeholder: |
+        1. Import an MP4 into a new project.
+        2. Pause the video.
+        3. Hover over a title.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include the exact error message if available. You can attach a screenshot with private details hidden.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else that might help?
+      description: For example, media resolution, graphics card, a workaround or the last version that worked.
