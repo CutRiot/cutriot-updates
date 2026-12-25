@@ -1,0 +1,28 @@
+name: Withdraw Linux preview downloads
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/withdraw-linux.yml']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  withdraw:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          repo=repos/CutRiot/cutriot-updates
+          gh api "$repo/releases/495450419" > release.json
+          jq -e '.tag_name=="v2.0.0-alpha.1" and (.body | contains("**Linux and developer build kit**"))' release.json
+          if jq -e '.assets[]|select(.id==931478224 and .name=="CutRiot-linux-x64.tar.gz")' release.json; then
+            gh api -X DELETE "$repo/releases/assets/931478224"
+          fi
+          jq '{name:"CutRiot desktop preview • Apple Silicon",body:((.body|split("**Linux and developer build kit**")[0])+"Windows users should stay on the stable release."),make_latest:"false"}' release.json | gh api -X PATCH "$repo/releases/495450419" --input - --silent
+          for id in 17847193191 17846529496; do
+            test "$(gh api "$repo/actions/artifacts/$id" --jq .name)" = CutRiot-Linux-x64-test
+            gh api -X DELETE "$repo/actions/artifacts/$id"
+          done
