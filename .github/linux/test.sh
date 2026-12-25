@@ -12,3 +12,25 @@ out/*.AppImage --appimage-extract >/dev/null
 cmp squashfs-root/bin/resources/app/editor.html editor.html
 cat smoke.cjs >> squashfs-root/bin/resources/app/main.cjs
 timeout 60 xvfb-run -a squashfs-root/AppRun
+pactl load-module module-null-sink sink_name=voice
+pactl set-default-sink riot
+pactl set-default-source voice.monitor
+for hz in 440 880;do ffmpeg -loglevel error -f lavfi -i sine=frequency=$hz:duration=55 -ar 48000 -ac 2 "$hz.wav";done
+paplay --device=riot 440.wav &
+paplay --device=voice 880.wav &
+dpkg-deb -x out/*.deb test-deb
+cat integration.cjs >> test-deb/opt/CutRiot/resources/app/main.cjs
+export TEST_EXPORT="$PWD/native-export.webm"
+timeout 90 xvfb-run -a test-deb/opt/CutRiot/electron --disable-gpu
+ffprobe -v error -show_entries stream=codec_type,codec_name "$TEST_EXPORT"
+ffmpeg -loglevel error -i "$TEST_EXPORT" -map 0:v:0 -map 0:a:0 -f null -
+ffmpeg -loglevel error -i "$TEST_EXPORT" -vn -ac 1 -ar 8000 -f s16le mixed.raw
+python3 - <<'PY'
+import math,array,cmath
+data=array.array('h',open('mixed.raw','rb').read())
+for hz in [440,880]:
+ wave=[cmath.exp(2j*math.pi*hz*i/8000) for i in range(800)]
+ peak=max(abs(sum(a*b for a,b in zip(data[n:n+800],wave)))/800 for n in range(0,len(data),800))
+ print(hz,peak)
+ assert peak>15, 'Missing audio in export'
+PY

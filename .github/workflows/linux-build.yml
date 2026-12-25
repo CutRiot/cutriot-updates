@@ -11,23 +11,24 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/linux/
             /v2/latest.json
-            /v2/CutRiot-Setup-*.exe
+
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y rpm imagemagick pulseaudio pulseaudio-utils xvfb ffmpeg libgtk-3-0 libnss3 libasound2 libgbm1
           cd .github/linux
           bash build.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: CutRiot-Linux-x64-test
           path: .github/linux/out/*
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
