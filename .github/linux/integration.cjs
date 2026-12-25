@@ -3,7 +3,11 @@
 const fsTest=require('fs');
 const outTest=process.env.TEST_EXPORT;
 if(!outTest)throw Error('Missing test output');
-const oldDialog=dialog.showMessageBox;
+const originalSources=desktopCapturer.getSources;
+desktopCapturer.getSources=async opts=>{const result=await originalSources(opts); console.log('TRACE sources',result.length);return result};
+const originalChoose=choose;
+choose=req=>{console.log('TRACE request',trusted(req.frame),req.userGesture,req.videoRequested);return originalChoose(req)};
+
 dialog.showMessageBox=async(...args)=>{
  const opts=args.at(-1);
  console.log('Test dialog:',opts.message);
@@ -32,6 +36,7 @@ app.on('browser-window-created',(_,w)=>{
     q('#recordScreenBtn').click();
     await wait('#recordChoose');
     for(const s of ['#recordAudio','#recordMic'])if(!q(s).checked)q(s).click();
+    const md=navigator.mediaDevices;for(const key of ['getDisplayMedia','getUserMedia']){const orig=md[key].bind(md);md[key]=async opts=>{try{return await orig(opts)}catch(e){console.error(key+' '+e.message);throw e}}}
     q('#recordChoose').click();
     await wait('#recordStop:enabled');
     await sleep(2700);q('#recordStop').click();

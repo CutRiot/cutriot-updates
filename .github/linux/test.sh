@@ -21,7 +21,7 @@ paplay --device=voice 880.wav &
 dpkg-deb -x out/*.deb test-deb
 cat integration.cjs >> test-deb/opt/CutRiot/resources/app/main.cjs
 export TEST_EXPORT="$PWD/native-export.webm"
-timeout 90 xvfb-run -a test-deb/opt/CutRiot/electron --disable-gpu
+timeout 90 xvfb-run -a -s '-screen 0 1600x1000x24 +extension RANDR' test-deb/opt/CutRiot/electron --disable-gpu
 ffprobe -v error -show_entries stream=codec_type,codec_name "$TEST_EXPORT"
 ffmpeg -loglevel error -i "$TEST_EXPORT" -map 0:v:0 -map 0:a:0 -f null -
 ffmpeg -loglevel error -i "$TEST_EXPORT" -vn -ac 1 -ar 8000 -f s16le mixed.raw

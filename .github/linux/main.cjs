@@ -12,11 +12,13 @@ ipcMain.on('transcribe',(e,msg)=>{
 const stopMonitor=require('./monitor.cjs')(trusted);
 async function choose(req){
  if(!trusted(req.frame)||!req.userGesture||!req.videoRequested)return null;
- const sources=await desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:240,height:135}});
+ let sources=await desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:0,height:0}});
+ if(!sources.length)sources=await desktopCapturer.getSources({types:['screen'],thumbnailSize:{width:0,height:0}});
+ if(!sources.length)throw Error('No display available');
  for(let i=0;i<sources.length;i++){
    const source=sources[i];
    const audio=req.audioRequested&&process.platform!=='linux';
-   const result=await dialog.showMessageBox(win,{title:'CutRiot screen recording',message:'Record '+source.name+'?',detail:'Source '+(i+1)+' of '+sources.length+(audio?' · Include system audio':req.audioRequested?' · Computer sound requested separately':' · Video only'),icon:source.thumbnail,buttons:['Record',i+1<sources.length?'Next source':'Cancel',...(i+1<sources.length?['Cancel']:[])],defaultId:1,cancelId:i+1<sources.length?2:1});
+   const result=await dialog.showMessageBox(win,{title:'CutRiot screen recording',message:'Record '+source.name+'?',detail:'Source '+(i+1)+' of '+sources.length+(audio?' · Include system audio':req.audioRequested?' · Computer sound requested separately':' · Video only'),buttons:['Record',i+1<sources.length?'Next source':'Cancel',...(i+1<sources.length?['Cancel']:[])],defaultId:1,cancelId:i+1<sources.length?2:1});
    if(result.response===0&&trusted(req.frame))return {video:source,...(audio?{audio:'loopback'}:{})};
    if(result.response!==1)return null;
  }
@@ -36,7 +38,7 @@ app.whenReady().then(()=>{
  if(process.platform!=='darwin')Menu.setApplicationMenu(null);
  else Menu.setApplicationMenu(Menu.buildFromTemplate([{role:'appMenu'},{role:'editMenu'},{role:'windowMenu'}]));
  const ses=session.defaultSession;
- ses.setDisplayMediaRequestHandler((req,cb)=>choose(req).then(cb,()=>cb(null)),{useSystemPicker:true});
+ ses.setDisplayMediaRequestHandler((req,cb)=>choose(req).then(cb,err=>{console.error('Screen selection:',err.message);cb(null)}),{useSystemPicker:true});
  ses.setPermissionRequestHandler(async(wc,permission,reply,details)=>{
  const local=()=>wc===win?.webContents&&!wc.isDestroyed()&&wc.getURL()===url&&details.isMainFrame!==false;
  if(!local())return reply(false);
