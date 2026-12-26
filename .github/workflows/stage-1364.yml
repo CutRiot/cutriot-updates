@@ -1,0 +1,51 @@
+name: Publish CutRiot 1.36.4
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage-1364.yml']
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/1364-*.txt
+            /v2/CutRiot-Setup-1.36.3.exe
+      - name: Verify and publish installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd v2
+          cat ../.github/1364-*.txt > delta.txt
+          echo 'Q3V0UmlvdCAxLjM2LjQgZm9yIFdpbmRvd3MKCjEuIEluIEZpbGUgRXhwbG9yZXIsIHVzZSBFeHRyYWN0IEFsbCBvbiB0aGUgZG93bmxvYWRlZCBaSVAuCjIuIEluIHRoZSBleHRyYWN0ZWQgZm9sZGVyLCBvcGVuIEN1dFJpb3QtU2V0dXAtMS4zNi40LmV4ZS4KMy4gRm9yIGEgbmV3IGluc3RhbGwsIGNob29zZSBhIGRyaXZlIG9yIGJyb3dzZSBmb3IgYSBmb2xkZXIuDQo0LiBDaG9vc2UgSW5zdGFsbCBDdXRSaW90IG9yIFVwZGF0ZSBvciByZXBhaXIsIHRoZW4gT3BlbiBDdXRSaW90LgoKUmVxdWlyZXMgNjQtYml0IFdpbmRvd3MgMTAgb3IgMTEgYW5kIE1pY3Jvc29mdCBFZGdlIFdlYlZpZXcyIFJ1bnRpbWUuCkN1dFJpb3QgaW5zdGFsbHMgZm9yIHlvdXIgV2luZG93cyBhY2NvdW50IGFuZCByZXF1aXJlcyBubyBhZG1pbmlzdHJhdG9yIGFjY2Vzcy4KWW91IGNhbiBjaGVjayB0aGUgZXh0cmFjdGVkIGluc3RhbGxlciB3aXRoIEdldC1GaWxlSGFzaCAtQWxnb3JpdGhtIFNIQTI1Ni4KSW5zdGFsbGVyIFNIQS0yNTY6IDIzNDIyMzc1OEE2RDVDMDQ4QjRDOTQ1MzBCOENGRDkzOTZERDIyRDMyM0NERDhGOEFBRUMzMDI4OENDMUY0Q0UKCldpbmRvd3MgbWF5IHNob3cgYSBwdWJsaXNoZXIgd2FybmluZyBiZWNhdXNlIHRoZSBpbnN0YWxsZXIgaXMgdW5zaWduZWQuCk9mZmljaWFsIGRvd25sb2FkczogaHR0cHM6Ly9jdXRyaW90LmdpdGh1Yi5pby9jdXRyaW90LXVwZGF0ZXMvDQo=' | base64 -d > instructions.txt
+          python3 - <<'PY'
+          import base64, hashlib, json, pathlib, zipfile, zlib
+          p=pathlib.Path
+          old=p('CutRiot-Setup-1.36.3.exe').read_bytes()
+          parts=json.loads(zlib.decompress(base64.b64decode(p('delta.txt').read_text())))
+          data=b''.join(old[x[0]:x[1]] if isinstance(x,list) else base64.b64decode(x) for x in parts)
+          assert hashlib.sha256(data).hexdigest().upper()=='234223758A6D5C048B4C94530B8CFD9396DD22D323CDD8F8AAEC30288CC1F4CE'
+          name='CutRiot-Setup-1.36.4'
+          p(name+'.exe').write_bytes(data)
+          def winentry(filename):
+              entry=zipfile.ZipInfo(filename)
+              entry.create_system=0
+              return entry
+          with zipfile.ZipFile(name+'.zip','w') as z:
+              z.writestr(winentry(name+'.exe'),data)
+              z.writestr(winentry('Install CutRiot.txt'),p('instructions.txt').read_bytes())
+          p(name+'-SHA256.txt').write_bytes(''.join(hashlib.sha256(p(name+s).read_bytes()).hexdigest().upper()+'  '+name+s+'\n' for s in ['.exe','.zip']).encode())
+          PY
+          echo '357cf59e035c4a2657e9aec90b08c91106a6236e86bae86cafde3dce76ee2063  CutRiot-Setup-1.36.4-SHA256.txt' | sha256sum -c -
+          sha256sum -c CutRiot-Setup-1.36.4-SHA256.txt
+          git add --sparse -- CutRiot-Setup-1.36.4*
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Host verified CutRiot 1.36.4 downloads'
+          git push origin HEAD:main
+          gh release create v1.36.4 CutRiot-Setup-1.36.4* --target "$(git rev-parse HEAD)" --title 'CutRiot 1.36.4 - Choose your install drive for Windows' --notes 'Choose a drive or browse for a custom folder when installing CutRiot for the first time. Updates and repairs keep your current location.' --latest
