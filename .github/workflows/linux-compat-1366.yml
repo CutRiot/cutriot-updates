@@ -1,0 +1,36 @@
+name: Linux compatibility 1366
+on:
+  push:
+    paths: ['.github/workflows/linux-compat-1366.yml']
+permissions: {}
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: ['debian:12','debian:13','ubuntu:22.04']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Fetch and verify published package
+        run: |
+          curl -fsSL --retry 3 https://github.com/CutRiot/cutriot-updates/releases/download/linux-v1.36.6/CutRiot-1.36.6-linux-x64.deb -o test.deb
+          echo 'c586cdd8885154dc64a290839df0347c23b5a437fb408b05042d93cfa0044cec  test.deb' | sha256sum -c -
+      - name: Install and check dependencies and native audio tools
+        run: |
+          docker run --rm -v "$PWD/test.deb:/tmp/test.deb:ro" -e DEBIAN_FRONTEND=noninteractive ${{ matrix.distro }} bash -euc '
+            apt-get update -qq
+            apt-get install --no-install-recommends -y /tmp/test.deb ca-certificates curl
+            dpkg-query -W cutriot
+            cd /opt/CutRiot
+            ldd electron | tee /tmp/links
+            ! grep "not found" /tmp/links || exit 1
+            test "$(stat -c "%u:%a" chrome-sandbox)" = 0:4755
+            cd resources/app/Separation
+            curl -fsSL --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/1-two-speakers-en.wav -o /tmp/test.wav
+            echo "f1c877dc01595e28be7147bf2fe38e5268147a868bf3fdb5c37b97f5940e21f3  /tmp/test.wav" | sha256sum -c -
+            export LD_LIBRARY_PATH="$PWD"
+            ./sherpa-onnx-offline-denoiser --speech-denoiser-gtcrn-model=clean.onnx --input-wav=/tmp/test.wav --output-wav=/tmp/out.wav
+            ./sherpa-onnx-offline-speaker-diarization --segmentation.pyannote-model=segment.onnx --embedding.model=embed.onnx /tmp/out.wav > /tmp/turns
+            test "$(grep -Eo "speaker_[0-9]+" /tmp/turns | sort -u | wc -l)" = 2
+          '
