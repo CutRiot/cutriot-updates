@@ -1,0 +1,67 @@
+name: Publish Linux 1.36.5 with speaker separation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/linux-1365.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/linux1365/*
+      - name: Assemble and check audio components
+        run: |
+          set -euo pipefail
+          cat .github/linux1365/base*.bin > base.deb
+          cat .github/linux1365/audio*.bin > audio.tar.gz
+          echo '5a76ee029be1006b8a9b070762227ca5c0358e81f8625f91ced02673bfed543f  base.deb' | sha256sum -c -
+          echo '75b994c334e6cc10857e09419acb02fcaffd70742841885eb94c518d49d4cca5  audio.tar.gz' | sha256sum -c -
+          dpkg-deb -R base.deb root
+          app=root/opt/CutRiot/resources/app
+          tar -xzf audio.tar.gz -C "$app"
+          node .github/linux1365/enable.cjs "$app"
+          node --check "$app/main.cjs"
+          node --check "$app/preload.cjs"
+          chmod 4755 root/opt/CutRiot/chrome-sandbox
+          dpkg-deb --root-owner-group -Zgzip -z3 --build root CutRiot-1.36.5-linux-x64.deb
+          sha256sum CutRiot-1.36.5-linux-x64.deb > SHA256SUMS.txt
+      - name: Install on Ubuntu
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ./CutRiot-1.36.5-linux-x64.deb xvfb xdotool
+          test "$(stat -c '%u:%a' /opt/CutRiot/chrome-sandbox)" = 0:4755
+      - name: Verify two distinct speakers in installed app
+        run: |
+          curl -fsSL --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/1-two-speakers-en.wav -o test.wav
+          echo 'f1c877dc01595e28be7147bf2fe38e5268147a868bf3fdb5c37b97f5940e21f3  test.wav' | sha256sum -c -
+          node <<'JS'
+          const s=require('/opt/CutRiot/resources/app/separate.cjs');
+          const wav=require('fs').readFileSync('test.wav'),key='split:'+require('crypto').randomUUID()+':';
+          s.analyze(key+wav.subarray(wav.indexOf('data')+8).toString('base64')).then(r=>{
+            console.log(r.slice(0,105));
+            const [times,b64]=r.slice(key.length).split(':');
+            if(!b64||new Set(times.split(';').map(t=>t.split(',')[2])).size!==2)process.exit(1);
+          });
+          JS
+      - name: Launch editor
+        run: |
+          xvfb-run -a bash -ec '
+            cutriot &
+            pid=$!
+            trap "kill $pid || true" EXIT
+            timeout 50 xdotool search --sync --onlyvisible --name "[Cc]ut[Rr]iot"
+            sleep 5
+            kill -0 "$pid"
+          '
+      - name: Publish Linux preview only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create linux-v1.36.5 CutRiot-1.36.5-linux-x64.deb SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title 'CutRiot 1.36.5 for Linux (x64 preview)' --notes 'Ubuntu and Debian-based systems, Intel/AMD 64-bit. Run `sudo apt install ./CutRiot-1.36.5-linux-x64.deb` from Downloads. Select a video and choose Audio → Separate game & voices to create editable tracks locally. Supports clips up to 10 minutes from files up to 20 minutes and 512 MB. Overlapping voices and game dialogue may mix. Updates are manual.'
