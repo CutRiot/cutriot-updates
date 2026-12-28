@@ -1,0 +1,64 @@
+name: Publish verified Unlimited video effects 1.36.8
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/effects-1368.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout: |
+            v2/latest.json
+            desktop/linux-x64.deb.json
+          sparse-checkout-cone-mode: false
+      - name: Verify draft downloads and publish signed updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,base64
+          for p,v in [('v2/latest.json','1.36.7'),('desktop/linux-x64.deb.json','1.36.7')]:
+              assert json.loads(base64.b64decode(json.load(open(p))['payload']))['version']==v
+          PY
+          gh api repos/$GITHUB_REPOSITORY/releases?per_page=50 > /tmp/releases.json
+          for tag in linux-v1.36.8 v1.36.8; do
+            jq -e --arg tag "$tag" '.[]|select(.tag_name==$tag and .draft==true)' /tmp/releases.json > "/tmp/$tag"
+            jq -e '(.assets|length)==(if .prerelease then 2 else 3 end)' "/tmp/$tag"
+          done
+          jq -e '.prerelease' /tmp/linux-v1.36.8
+          jq -e '.prerelease==false' /tmp/v1.36.8
+          download(){
+            id=$(jq -er --arg name "$2" '.assets[]|select(.name==$name)|.id' "/tmp/$1")
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$3"
+          }
+          download linux-v1.36.8 CutRiot-1.36.8-linux-x64.deb /tmp/linux.deb
+          download linux-v1.36.8 SHA256SUMS.txt /tmp/linux.sha
+          for suffix in .exe .zip -SHA256.txt; do
+            file="CutRiot-Setup-1.36.8$suffix"
+            download v1.36.8 "$file" "v2/$file"
+          done
+          sha256sum -c <<'SUMS'
+          8ba97ada3b03ce1fd6f174f071b7ea5392134dfe5a463c8b12824b4f395318d1  /tmp/linux.deb
+          fad9735c6b0232c1345e1cc7a587df6d6a55553b3bfabb05a983a56b22b362ee  v2/CutRiot-Setup-1.36.8.exe
+          483068f58be2c8b5fd6953b22c3e8d352c6a5991074b9ddd552b90dd458f7474  v2/CutRiot-Setup-1.36.8.zip
+          9e9f18c3f72be4bfec926adf37c73dfbc431377e67adcfbece891fc3210ef450  v2/CutRiot-Setup-1.36.8-SHA256.txt
+          SUMS
+          grep -iFx '8ba97ada3b03ce1fd6f174f071b7ea5392134dfe5a463c8b12824b4f395318d1  CutRiot-1.36.8-linux-x64.deb' /tmp/linux.sha
+          echo 'eyJwYXlsb2FkIjoiZXlKd2NtOWtkV04wSWpvaVEzVjBVbWx2ZENJc0luWmxjbk5wYjI0aU9pSXhMak0yTGpnaUxDSjFjbXdpT2lKb2RIUndjem92TDJOMWRISnBiM1F1WjJsMGFIVmlMbWx2TDJOMWRISnBiM1F0ZFhCa1lYUmxjeTkyTWk5RGRYUlNhVzkwTFZObGRIVndMVEV1TXpZdU9DNWxlR1VpTENKemFHRXlOVFlpT2lKR1FVUTVOek0xUXpaQ01ESXpNa014TXpRMVJURkRRemRCTlRnM1JFWTJSRFpCTlRVMU5UTkNNMEpHUVVKQ01EVkJPVGd6UVRVMlFqSXlRak0yTWtWRklpd2liR1Z1WjNSb0lqbzVORFk0TmpjeU1Dd2libTkwWlhNaU9sc2lVM1JoWTJzZ1lYTWdiV0Z1ZVNCMmFXUmxieUJsWm1abFkzUnpJR0Z6SUhsdmRTQjNZVzUwSUc5dUlHRWdZMnhwY0M0aUxDSkJjSEJzZVNCMGFHVWdjMkZ0WlNCbFptWmxZM1FnYlc5eVpTQjBhR0Z1SUc5dVkyVWdZVzVrSUdGa2FuVnpkQ0J2Y2lCeVpXMXZkbVVnWldGamFDQmpiM0I1SUdsdVpHVndaVzVrWlc1MGJIa3VJaXdpVTJGMlpTd2djbVZ2Y0dWdUlHRnVaQ0JsZUhCdmNuUWdlVzkxY2lCbWRXeHNJR1ZtWm1WamRDQnpkR0ZqYXk0Z1RHRnlaMlVnYzNSaFkydHpJR05oYmlCemJHOTNJSEJzWVhsaVlXTnJMaUpkZlE9PSIsInNpZ25hdHVyZSI6IlNhSS94eE8zT0RzZmw4RUdqR3JWbjVUZG1VdnpndHdYMUdpcE9OdGI3SnpwenI1WUdpZnNNanF2MVUwVDRnSWVZSFlGSkhIWUFFQUNsc1VaQXhSelJDdmtReXdPTUZqTVJFeUNLOWlvZUxMZEZneW1mU2Y3K2RjMk1WNzErNFYzUUFEWHpnc0cxenNrMUg2N1VWenJRV29kU0o2RW5LaVlXSm9CY3JlYVR3aFMvUnFDdVh1R3l3WVRJOGswa0YyOThEMGxNS2wzN0s4ZHZRR3BwQmVTUEdldXZuMWQrNkl2ckQvQTV3R0wxM1YvUnNNOGw5dnVhU0ZyTmQ0dVBwNHI5aEQ1Q2VOenZUZE9WN0pWNlAwZy85SnlDWE9zbEt2M0wwSkR4QlFPVDVyMU9sV3hVLysraytDb3pHRXVBT05yMXpHN3FpTFVhRHNDSEFqWkFnQXQxcXRYSlVHTTlNbXA2WWtleTM5U1JQS0RSVERYTEJCT1VVUGJleE5odmpmVW53TGZLVHZDOElHcCtrM0pQNndVY0R0K2ZUNm04NW81ZStCWjdTOXZObnRmSFVNOVRONnlQcnphaFVBQys3bDRIVTdzand3K29OekdGOWVXR0VLT3o0TDVxdFIreW5TUVlsclhTZk1WZ1hqMmtMYkFwelhCTU9iRlhUU0tpcHpmIn0K' | base64 -d > v2/latest.json
+          echo 'eyJwYXlsb2FkIjoiZXlKd2NtOWtkV04wSWpvaVEzVjBVbWx2ZENJc0luUmhjbWRsZENJNklteHBiblY0TFhnMk5DSXNJblpsY25OcGIyNGlPaUl4TGpNMkxqZ2lMQ0oxY213aU9pSm9kSFJ3Y3pvdkwyZHBkR2gxWWk1amIyMHZRM1YwVW1sdmRDOWpkWFJ5YVc5MExYVndaR0YwWlhNdmNtVnNaV0Z6WlhNdlpHOTNibXh2WVdRdmJHbHVkWGd0ZGpFdU16WXVPQzlEZFhSU2FXOTBMVEV1TXpZdU9DMXNhVzUxZUMxNE5qUXVaR1ZpSWl3aWMyaGhNalUySWpvaU9FSkJPVGRCUkVFelFqQXpRMFV4UmtRMlJqRTNORVl3TnpGQ04wVkJOVE01TWpFek5FUkdSVFZCTkRZelF6aENNVEk0TWpSQ05FWXpPVFV6TVRoRU1TSXNJbXhsYm1kMGFDSTZNalF3TnpFeE9EQXlMQ0p1YjNSbGN5STZXeUpUZEdGamF5QmhjeUJ0WVc1NUlIWnBaR1Z2SUdWbVptVmpkSE1nWVhNZ2VXOTFJSGRoYm5RZ2IyNGdZU0JqYkdsd0xpSXNJa0Z3Y0d4NUlIUm9aU0J6WVcxbElHVm1abVZqZENCdGIzSmxJSFJvWVc0Z2IyNWpaU0JoYm1RZ1lXUnFkWE4wSUc5eUlISmxiVzkyWlNCbFlXTm9JR052Y0hrZ2FXNWtaWEJsYm1SbGJuUnNlUzRpTENKVFlYWmxMQ0J5Wlc5d1pXNGdZVzVrSUdWNGNHOXlkQ0I1YjNWeUlHWjFiR3dnWldabVpXTjBJSE4wWVdOckxpQk1ZWEpuWlNCemRHRmphM01nWTJGdUlITnNiM2NnY0d4aGVXSmhZMnN1SWwxOSIsInNpZ25hdHVyZSI6IlZ3VFBZTkFhaVorVndPSlFBeWlPcGRmelRuanJsUTJkK1VDWDd6R1JOYnUzSFFwUU4wbzc1WnIwdWlnc2s4VUZ4cEVUVkhGZXJkOFE3TEZyZEkvRlFZalF3bzR2SlFLMVBmT2RkU3BJQkZxd0F3eTNtQzRkNzdmZ3J0QzdMYXhjNnlrUFZ5bHFTR0dhZnR5THNYWVpZSzZwQXEzUXFSdHBNMFJ2a2ZhZ1JhSmJvVlJ4ZEJMTFRSWWU0RElPcG1aMStEYTNSenEzdlp6S0YwYk9tYi9jOEtqQmtEdFV6NkVPc0RpakgxS0hLQ1Jvemh2VUNvNTVKb0l3cmNYMTMwMFh5dStVOGhXNzJMQXRkUHpVb05PcDhIV0tRVzBwbGpUSnhoUlRRK3ZpVTF4b2tVRitBYjlRNUdGeTlQZzFBUjFUZDRmWU9zWTlmUUZiM0NWd3BrTVpteldjYUkwaEFIVS9laHdGc2JKQktLMjh3c2p2OEI0Wm5sbUFvK2NqTEw4MWtaUEwwU2RpK3RDU1dWcXZuN0xaaVNESmo1eWhteWk4cC9HOWFaaStKNFNFODJlNnZFaUs2KzI5UGNUWUJkOExYdHRDbXpRYWJ0MU4xS25OcTZaRi9OcXVwYjl6dlZIcGVJVnNUczg2b09SMmQxTmV6YWdpNVN0Z1FmQU5lckQ0In0=' | base64 -d > desktop/linux-x64.deb.json
+          git add --sparse v2/CutRiot-Setup-1.36.8* v2/latest.json desktop/linux-x64.deb.json
+          git -c user.name=CutRiot -c user.email=CutRiot@users.noreply.github.com commit -m 'Publish signed Windows and Linux 1.36.8 updates'
+          git push --dry-run origin HEAD:main
+          for tag in linux-v1.36.8 v1.36.8; do
+            latest=false
+            if [[ $tag == v1.36.8 ]]; then latest=true; fi
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$(jq -r .id /tmp/$tag)" -F draft=false -f make_latest="$latest" --silent
+          done
+          git push origin HEAD:main
